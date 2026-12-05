@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My meal plan</title>
 <style>
@@ -99,7 +100,7 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Miruna's meal plan</h1>
+      <h1>My meal plan</h1>
       <div class="sub" id="sub"></div>
     </div>
     <div class="views">
@@ -234,7 +235,7 @@ document.addEventListener("click", e => {
   else if (t.id === "v-week") setView("week");
 });
 
-document.getElementById("sub").textContent = `Prepared by ${P.nutritionist}`;
+document.getElementById("sub").textContent = "Weekly food plan";
 document.getElementById("units").innerHTML = P.units.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
 render();
 renderWeek();

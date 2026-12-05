@@ -1,4 +1,3 @@
-// Generated from "Popa Miruna - meal plan (1).pdf"
 window.PLAN = {
  "breakfast": [
   {
@@ -4062,6 +4061,5 @@ window.PLAN = {
    "Extra virgin olive oil",
    "1 tsp ≈ 4 g"
   ]
- ],
- "nutritionist": "dott.ssa Monica Antoniucci"
+ ]
 };
