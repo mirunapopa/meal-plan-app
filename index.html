@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My meal plan</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #1f2421;
+    --muted: #6b716c;
+    --line: #e7e3da;
+    --accent: #2f7d5b;
+    --accent-soft: #e3f1ea;
+    --breakfast: #e8a33d;
+    --lunch: #2f7d5b;
+    --snack: #c2577a;
+    --dinner: #3f5fa8;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .views { display: inline-flex; background: var(--line); border-radius: 999px; padding: 3px; }
+  .views button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .views button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 20px;
+    position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+  .days button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 8px 2px; text-align: center; }
+  .days button b { display: block; font-size: 15px; }
+  .days button small { display: block; font-size: 11px; color: var(--muted); }
+  .days button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .days button.on small { color: #c9cdca; }
+
+  .meals { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .meals { grid-template-columns: 1fr; } }
+
+  .meal { background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; }
+  .meal-head { padding: 14px 18px 10px; border-top: 5px solid var(--c); display: flex; justify-content: space-between; align-items: center; }
+  .meal-head h2 { margin: 0; font-size: 20px; color: var(--c); }
+  .all { border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; padding: 4px 0; }
+  .cats { padding: 0 8px 8px; }
+  .cat { border-radius: 10px; }
+  .cat.open { background: #faf8f3; }
+  .row { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; text-align: left;
+    padding: 10px 10px; border-radius: 10px; font-size: 16px; }
+  button.row:hover { background: #f4f1ea; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+  .cname { font-weight: 600; }
+  .detail { margin-left: auto; color: var(--muted); font-size: 13px; text-align: right; }
+  .detail b { color: var(--ink); }
+  .detail.chosen { color: var(--accent); font-weight: 600; }
+  .chev { color: var(--muted); width: 12px; text-align: center; flex: none; }
+  .drawer { padding: 2px 10px 12px 27px; }
+  .drawer-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .drawer-foot button { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; font-size: 12px; }
+  .items { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .items.single { grid-template-columns: 1fr; }
+  @media (max-width: 420px) { .items { grid-template-columns: 1fr; } }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left;
+    border: 1px solid var(--line); background: #fbfaf7; border-radius: 10px; padding: 7px 10px; font-size: 14px; }
+  .item .q { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; color: var(--ink); }
+  .item:hover { border-color: #cfc9bc; }
+  .item.picked { background: var(--accent-soft); border-color: var(--accent); }
+  .item.picked .n::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  .cat.has-pick .item:not(.picked) { opacity: .5; }
+  .more { margin-top: 8px; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 13px; padding: 2px 0; }
+
+  /* week view */
+  .week { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  thead th:nth-child(2) { color: var(--breakfast); } thead th:nth-child(3) { color: var(--lunch); }
+  thead th:nth-child(4) { color: var(--snack); } thead th:nth-child(5) { color: var(--dinner); }
+  tbody th button { border: 0; background: none; padding: 0; font-weight: 700; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  tbody tr.today { background: #fbf8ef; }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+
+  .notes { margin-top: 22px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .notes { grid-template-columns: 1fr; } }
+  .note { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; font-size: 14px; }
+  .note h3 { margin: 0 0 6px; font-size: 15px; }
+  .note p { margin: 0; color: #3c423e; }
+  .note dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+  .note dt { color: var(--muted); } .note dd { margin: 0; font-weight: 600; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Miruna's meal plan</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="views">
+      <button id="v-day" class="on">Day</button>
+      <button id="v-week">Week</button>
+    </div>
+  </header>
+
+  <section id="day-view">
+    <nav class="days" id="days"></nav>
+    <div class="meals" id="meals"></div>
+  </section>
+
+  <section id="week-view" class="hidden">
+    <div class="week"><table id="week-table"></table></div>
+  </section>
+
+  <div class="notes">
+    <div class="note">
+      <h3>How to use it</h3>
+      <p>For each meal, choose <b>one food from each category</b>; amounts are the portion for that food. Vary your choices through the week. Tap a food to mark what you picked; tap it again to undo.</p>
+    </div>
+    <div class="note">
+      <h3>Measurements</h3>
+      <dl id="units"></dl>
+    </div>
+  </div>
+</div>
+
+<script src="plan.js"></script>
+<script>
+const P = window.PLAN;
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MEALS = [
+  { key: "breakfast", title: "Breakfast", color: "var(--breakfast)" },
+  { key: "lunch",     title: "Lunch",     color: "var(--lunch)" },
+  { key: "snack",     title: "Afternoon snack", color: "var(--snack)" },
+  { key: "dinner",    title: "Dinner",    color: "var(--dinner)" },
+];
+const todayName = DAYS[(new Date().getDay() + 6) % 7];
+let day = todayName;
+const expanded = new Set();
+let picks = {};
+try { picks = JSON.parse(localStorage.getItem("mealplan.picks") || "{}"); } catch (e) {}
+const savePicks = () => { try { localStorage.setItem("mealplan.picks", JSON.stringify(picks)); } catch (e) {} };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function categoriesFor(d, meal) {
+  if (meal === "lunch" || meal === "dinner") return P.meals[d][meal];
+  return P[meal].find(g => g.days.includes(d)).cats;
+}
+
+function render() {
+  document.getElementById("days").innerHTML = DAYS.map(d =>
+    `<button data-day="${d}" class="${d === day ? "on" : ""}"><b>${d.slice(0,3)}</b><small>${d === todayName ? "today" : "&nbsp;"}</small></button>`
+  ).join("");
+
+  document.getElementById("meals").innerHTML = MEALS.map(m => {
+    const cats = categoriesFor(day, m.key);
+    const body = cats.map(c => {
+      const id = `${day}|${m.key}|${c.name}`;
+      const picked = picks[id];
+      const single = c.items.length === 1;
+      const open = !single && expanded.has(id);
+      let right;
+      if (single) right = `<span class="detail">${esc(c.items[0][0])} · <b>${esc(c.items[0][1])}</b></span>`;
+      else if (picked) right = `<span class="detail chosen">✓ ${esc(picked)} · <b>${esc(c.items.find(i => i[0] === picked)[1])}</b></span>`;
+      else right = `<span class="detail">${c.items.length} options</span>`;
+      const row = `<${single ? "div" : "button"} class="row" ${single ? "" : `data-toggle="${esc(id)}" aria-expanded="${open}"`}>
+          <span class="dot"></span><span class="cname">${esc(c.name)}</span>${right}
+          ${single ? "" : `<span class="chev">${open ? "▾" : "▸"}</span>`}
+        </${single ? "div" : "button"}>`;
+      const list = open ? `<div class="drawer">
+          <div class="items">
+            ${c.items.map(([n, q]) => `<button class="item ${picked === n ? "picked" : ""}" data-pick="${esc(id)}" data-name="${esc(n)}"><span class="n">${esc(n)}</span><span class="q">${esc(q)}</span></button>`).join("")}
+          </div>
+          <div class="drawer-foot">Pick one${picked ? ` · <button data-clear="${esc(id)}">clear choice</button>` : ""}</div>
+        </div>` : "";
+      return `<div class="cat ${picked ? "has-pick" : ""} ${open ? "open" : ""}">${row}${list}</div>`;
+    }).join("");
+    const anyOpen = cats.some(c => expanded.has(`${day}|${m.key}|${c.name}`));
+    return `<article class="meal" style="--c:${m.color}">
+      <div class="meal-head"><h2>${m.title}</h2>
+        <button class="all" data-all="${m.key}">${anyOpen ? "Collapse all" : "Expand all"}</button></div>
+      <div class="cats">${body}</div>
+    </article>`;
+  }).join("");
+}
+
+function renderWeek() {
+  const names = cats => cats.map(c => esc(c.name)).join(" · ");
+  document.getElementById("week-table").innerHTML =
+    `<thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Snack</th><th>Dinner</th></tr></thead><tbody>` +
+    DAYS.map(d => `<tr class="${d === todayName ? "today" : ""}">
+      <th><button data-goto="${d}">${d}</button></th>
+      <td>${names(categoriesFor(d, "breakfast"))}</td>
+      <td>${names(categoriesFor(d, "lunch"))}</td>
+      <td>${names(categoriesFor(d, "snack"))}</td>
+      <td>${names(categoriesFor(d, "dinner"))}</td>
+    </tr>`).join("") + `</tbody>`;
+}
+
+function setView(v) {
+  document.getElementById("day-view").classList.toggle("hidden", v !== "day");
+  document.getElementById("week-view").classList.toggle("hidden", v !== "week");
+  document.getElementById("v-day").classList.toggle("on", v === "day");
+  document.getElementById("v-week").classList.toggle("on", v === "week");
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.day) { day = t.dataset.day; render(); }
+  else if (t.dataset.pick) {
+    const id = t.dataset.pick, n = t.dataset.name;
+    if (picks[id] === n) delete picks[id]; else picks[id] = n;
+    savePicks(); render();
+  }
+  else if (t.dataset.clear) { delete picks[t.dataset.clear]; savePicks(); render(); }
+  else if (t.dataset.toggle) {
+    const id = t.dataset.toggle;
+    expanded.has(id) ? expanded.delete(id) : expanded.add(id); render();
+  }
+  else if (t.dataset.all) {
+    const ids = categoriesFor(day, t.dataset.all).filter(c => c.items.length > 1).map(c => `${day}|${t.dataset.all}|${c.name}`);
+    const anyOpen = ids.some(id => expanded.has(id));
+    ids.forEach(id => anyOpen ? expanded.delete(id) : expanded.add(id)); render();
+  }
+  else if (t.dataset.goto) { day = t.dataset.goto; render(); setView("day"); window.scrollTo(0, 0); }
+  else if (t.id === "v-day") setView("day");
+  else if (t.id === "v-week") setView("week");
+});
+
+document.getElementById("sub").textContent = `Prepared by ${P.nutritionist}`;
+document.getElementById("units").innerHTML = P.units.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
+render();
+renderWeek();
+</script>
+</body>
+</html>
