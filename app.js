@@ -1,7 +1,7 @@
 {
 // ---------- config ----------
 // The Apps Script web app address (Deploy → Web app URL). Reading recipes is open; saving needs the passcode.
-const SCRIPT_URL_DEFAULT = "";
+const SCRIPT_URL_DEFAULT = "https://script.google.com/macros/s/AKfycbwo_u-9ApaPE-41ABD6lv6lvwN7J_P5SYLr1nvzOztXG8owUpMXGc_FfRiSkimDyAj6Lg/exec";
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
