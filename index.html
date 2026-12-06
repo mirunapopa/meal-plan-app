@@ -59,7 +59,6 @@
   .detail { margin-left: auto; color: var(--muted); font-size: 13px; text-align: right; }
   .detail b { color: var(--ink); }
   .detail.chosen { color: var(--accent); font-weight: 600; }
-  .chev { color: var(--muted); width: 12px; text-align: center; flex: none; }
   .drawer { padding: 2px 10px 12px 27px; }
   .drawer-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
   .drawer-foot button { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; font-size: 12px; }
@@ -167,6 +166,26 @@
   .rmbtns { display: flex; gap: 8px; flex-wrap: wrap; }
   .rmpass { display: grid; gap: 6px; font-weight: 600; font-size: 14px; max-width: 320px; }
   .rmpass input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #d9d4c8; border-radius: 10px; }
+  /* swaps */
+  .rowline { display: flex; align-items: center; gap: 4px; }
+  .rowline .row { flex: 1; min-width: 0; }
+  .acts { flex: none; width: 32px; height: 32px; margin-right: 6px; }
+  .swaps-in { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .swap-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .swap-title span { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .sqbtn { width: 32px; height: 32px; padding: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--card);
+    color: var(--muted); font-size: 15px; line-height: 1; display: grid; place-items: center; }
+  .sqbtn:hover { border-color: #cfc9bc; color: var(--ink); }
+  .sqbtn.on { background: var(--c); border-color: var(--c); color: #fff; }
+  .sqbtn .chev { width: 14px; height: 14px; transition: transform .15s; }
+  .sqbtn.on .chev { transform: rotate(180deg); }
+  .swaps { padding-top: 4px; }
+  .swap-h { font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 6px; }
+  .swaps .swap-h:first-child { margin-top: 2px; }
+  .extras { margin: 0; font-size: 13px; color: #3c423e; line-height: 1.6; }
+
+  .hright { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .people button { min-width: 40px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -178,9 +197,12 @@
         <h1>My meal plan</h1>
         <div class="sub">Weekly food plan</div>
       </div>
-      <div class="views">
-        <button id="v-day" class="on">Day</button>
-        <button id="v-week">Week</button>
+      <div class="hright">
+        <div class="views people hidden" id="people" aria-label="Whose plan"></div>
+        <div class="views">
+          <button id="v-day" class="on">Day</button>
+          <button id="v-week">Week</button>
+        </div>
       </div>
     </header>
 
@@ -211,9 +233,10 @@
 
 <div class="addbar" id="addbar"><button id="addbtn">+ Add a recipe</button></div>
 
-<script src="plan.js"></script>
-<script src="foods.js"></script>
-<script src="icons.js"></script>
-<script src="app.js"></script>
+<script src="plan.js?v=5"></script>
+<script src="foods.js?v=5"></script>
+<script src="swaps.js?v=5"></script>
+<script src="icons.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

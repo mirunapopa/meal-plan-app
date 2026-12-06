@@ -9,8 +9,11 @@ const store = {
 };
 const SCRIPT_URL = store.get("mealplan.scriptUrl", "") || SCRIPT_URL_DEFAULT;
 
-// ---------- plan ----------
-const P = window.PLAN, KCAL = window.KCAL;
+// ---------- people & plans ----------
+const PLANS = window.PLANS || (window.PLAN ? [{ id: "m", label: "M", plan: window.PLAN }] : []);
+const KCAL = Object.assign({}, window.KCAL);
+const SW = window.SWAPS;
+Object.entries(SW.foods).forEach(([n, f]) => { if (KCAL[n] == null) KCAL[n] = f.kcal; });
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const MEALS = [
   { key: "breakfast", title: "Breakfast", color: "var(--breakfast)" },
@@ -20,30 +23,63 @@ const MEALS = [
 ];
 const MEAL_TITLE = Object.fromEntries(MEALS.map(m => [m.key, m.title]));
 
-// Meal IDs: one per distinct combination of food groups (18 in the plan).
-const SLOT_IDS = {
-  Monday:    ["flakes-seeds-yogurt", "pasta-legumes",    "yogurt-chocolate", "meat-potatoes"],
-  Tuesday:   ["bread-jam-spread",    "grains-fish",      "yogurt-chocolate", "eggs-potatoes"],
-  Wednesday: ["flakes-milk-nuts",    "cheese-bread",     "yogurt-chocolate", "veggie-main-bread"],
-  Thursday:  ["flakes-seeds-yogurt", "pseudocereal-egg", "yogurt-chocolate", "fish-bread"],
-  Friday:    ["bread-jam-spread",    "grains-meat",      "fruit-nuts",       "eggs-potatoes"],
-  Saturday:  ["flakes-milk-nuts",    "legumes",          "fruit-nuts",       "canned-fish-bread"],
-  Sunday:    ["bread-jam-spread",    "tofu-bread",       "fruit-nuts",       "pseudocereal"],
-};
-const mealIdOf = (day, meal) => SLOT_IDS[day][MEALS.findIndex(m => m.key === meal)];
+const catsIn = (plan, d, meal) => (meal === "lunch" || meal === "dinner")
+  ? plan.meals[d][meal] : plan[meal].find(g => g.days.includes(d)).cats;
 
-function categoriesFor(d, meal) {
-  if (meal === "lunch" || meal === "dinner") return P.meals[d][meal];
-  return P[meal].find(g => g.days.includes(d)).cats;
+// Meal IDs: one per distinct combination of food groups in a meal. Recipes are filed under these,
+// so the same combination gets the same ID in everyone's plan. Known combinations keep their names;
+// any new one gets an ID made from its main food groups.
+const KNOWN_IDS = {
+  "breakfast:Cereals products+Fresh fruit+Seeds+Yogurt/Milk": "flakes-seeds-yogurt",
+  "lunch:Dried legumes+Oil+Pasta+Vegetables": "pasta-legumes",
+  "snack:Chocolate+Yogurt/Milk": "yogurt-chocolate",
+  "dinner:Corn or potatoes+Fresh fruit+Fresh meats+Oil+Vegetables": "meat-potatoes",
+  "breakfast:Bread+Jelly+Sweet spreads": "bread-jam-spread",
+  "lunch:Cereals+Fresh fish+Oil+Vegetables": "grains-fish",
+  "dinner:Corn or potatoes+Eggs+Fresh fruit+Oil+Vegetables": "eggs-potatoes",
+  "breakfast:Cereals products+Fresh fruit+Milk+Nuts": "flakes-milk-nuts",
+  "lunch:Bread+Cheese and dairy products+Fresh fruit+Oil+Vegetables": "cheese-bread",
+  "dinner:Bread+Fresh fruit+Legume based vegetable main courses+Oil+Vegetables": "veggie-main-bread",
+  "lunch:Eggs+Oil+Pseudocereals+Vegetables": "pseudocereal-egg",
+  "dinner:Bread+Fresh fish+Fresh fruit+Oil+Vegetables": "fish-bread",
+  "lunch:Cereals+Fresh meats+Oil+Vegetables": "grains-meat",
+  "snack:Fresh fruit+Nuts": "fruit-nuts",
+  "lunch:Dried legumes+Oil+Vegetables": "legumes",
+  "dinner:Bread+Fresh fruit+Oil+Preserved fish+Vegetables": "canned-fish-bread",
+  "lunch:Bread+Fresh fruit+Legume based dairy-free cheese+Oil+Vegetables": "tofu-bread",
+  "dinner:Oil+Pseudocereals+Vegetables": "pseudocereal"
+};
+const SHORT = {
+  "Cereals products": "flakes", "Cereals": "grains", "Pseudocereals": "pseudocereal", "Pasta": "pasta", "Bread": "bread",
+  "Jelly": "jam", "Sweet spreads": "spread", "Chocolate": "chocolate", "Milk": "milk", "Yogurt/Milk": "yogurt",
+  "Cheese and dairy products": "cheese", "Seeds": "seeds", "Nuts": "nuts", "Dried legumes": "legumes",
+  "Legume based vegetable main courses": "veggie-main", "Legume based dairy-free cheese": "tofu",
+  "Fresh meats": "meat", "Fresh fish": "fish", "Preserved fish": "canned-fish", "Eggs": "eggs", "Corn or potatoes": "potatoes",
+};
+function mealIdFor(meal, cats) {
+  const sig = meal + ":" + cats.map(c => c.name).sort().join("+");
+  if (KNOWN_IDS[sig]) return KNOWN_IDS[sig];
+  const main = cats.map(c => SHORT[c.name]).filter(Boolean);
+  return meal + "-" + (main.length ? main.join("-") : cats.map(c => c.name.toLowerCase().replace(/[^a-z]+/g, "-")).join("-"));
 }
 
-// id → { id, meal, days[], cats }
-const MEAL_INFO = {};
-DAYS.forEach(d => MEALS.forEach(m => {
-  const id = mealIdOf(d, m.key);
-  if (!MEAL_INFO[id]) MEAL_INFO[id] = { id, meal: m.key, days: [], cats: categoriesFor(d, m.key) };
-  MEAL_INFO[id].days.push(d);
-}));
+// Current person: P is their plan, MEAL_INFO their meals by ID.
+let person = PLANS.find(x => x.id === store.get("mealplan.person", "")) || PLANS[0];
+let P, MEAL_INFO, SLOT_IDS;
+function usePerson(pp) {
+  person = pp; P = pp.plan; MEAL_INFO = {}; SLOT_IDS = {};
+  store.set("mealplan.person", pp.id);
+  DAYS.forEach(d => { SLOT_IDS[d] = {}; MEALS.forEach(m => {
+    const cats = catsIn(P, d, m.key), id = mealIdFor(m.key, cats);
+    SLOT_IDS[d][m.key] = id;
+    if (!MEAL_INFO[id]) MEAL_INFO[id] = { id, meal: m.key, days: [], cats };
+    MEAL_INFO[id].days.push(d);
+  }); });
+}
+usePerson(person);
+const mealIdOf = (day, meal) => SLOT_IDS[day][meal];
+const categoriesFor = (d, meal) => catsIn(P, d, meal);
+
 const dayRange = days => {
   const idx = days.map(d => DAYS.indexOf(d));
   const consecutive = idx.length > 2 && idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
@@ -55,8 +91,11 @@ const mealLabel = info => `${MEAL_TITLE[info.meal]} · ${dayRange(info.days)}`;
 const FOOD = {}; // lower name → { name, group }
 const addFood = (name, group) => { FOOD[name.toLowerCase()] = { name, group }; };
 const walk = cats => cats.forEach(c => c.items.forEach(([n]) => addFood(n, c.name)));
-P.breakfast.forEach(g => walk(g.cats)); P.snack.forEach(g => walk(g.cats));
-Object.values(P.meals).forEach(d => { walk(d.lunch); walk(d.dinner); });
+PLANS.forEach(({ plan }) => {
+  plan.breakfast.forEach(g => walk(g.cats)); plan.snack.forEach(g => walk(g.cats));
+  Object.values(plan.meals).forEach(d => { walk(d.lunch); walk(d.dinner); });
+});
+Object.entries(SW.foods).forEach(([n, f]) => { if (!FOOD[n.toLowerCase()]) addFood(n, f.group); });
 const ALIAS = {
   "olive oil": "Extra virgin olive oil", "oil": "Extra virgin olive oil",
   "eggs": "Hen's egg", "egg": "Hen's egg",
@@ -70,6 +109,8 @@ const ALIAS = {
   "chicken": "Chicken breast", "turkey": "Turkey breast", "beef": "Lean beef", "pork": "Lean pork",
   "bread": "Wholewheat bread", "jam": "Jam", "peanut butter": "Creamy peanut butter", "chocolate": "Plain chocolate",
   "walnuts": "Dried walnuts", "cashews": "Cashew nuts", "pistachios": "Pistachio nuts", "spinach": "Spinach",
+  "mayo": "Mayonnaise", "nut butter": "Nut butter", "almond butter": "Almond butter", "tortellini": "Tortellini/ravioli",
+  "ravioli": "Tortellini/ravioli", "rice cakes": "Rice/corn cakes", "corn cakes": "Rice/corn cakes", "seitan": "Seitan",
   "mushroom": "Mushrooms", "cucumber": "Cucumbers", "lettuce": "Lettuce", "rocket": "Arugula", "banana": "Bananas", "apple": "Apples",
 };
 Object.entries(ALIAS).forEach(([a, n]) => { const f = FOOD[n.toLowerCase()]; if (f) FOOD[a] = f; });
@@ -87,7 +128,7 @@ function parseIngredient(text) {
     const n = parseFloat(m[1].replace(",", "."));
     const u = (m[2] || "").toLowerCase();
     qty = { n, unit: m[2] || (food && food.group === "Eggs" ? "eggs" : "") };
-    const tsp = food && food.name === "Jam" ? 10 : 4;
+    const tsp = !food ? 4 : food.name === "Jam" ? 10 : (SW.foods[food.name] && SW.foods[food.name].tsp) || 4;
     if (/^(g|gr|grams?|ml)$/.test(u)) grams = n;
     else if (/^(kg|l)$/.test(u)) grams = n * 1000;
     else if (/^(tsp|teaspoons?)$/.test(u)) grams = n * tsp;
@@ -109,12 +150,52 @@ function recipeStats(r) {
   return { servings, parts, kcal, unknown: parts.length - known.length };
 }
 
+// ---------- swaps (scaled to each meal's own portion) ----------
+const SW_ITEM = {};
+Object.entries(SW.groups).forEach(([g, grp]) => grp.items.forEach(it => { SW_ITEM[it.id] = { ...it, group: g }; }));
+const num = q => parseFloat(String(q).replace(",", "."));
+const half = n => { const r = Math.round(n * 2) / 2, w = Math.floor(r); return ((w ? w : "") + (r % 1 ? "½" : "")) || "½"; };
+function fmtAmt(v, unit) {
+  if (unit === "g") return `${v < 20 ? Math.round(v) : Math.round(v / 5) * 5} g`;
+  if (unit === "tsp") return `${half(v)} tsp`;
+  if (unit === "eggs") { const n = Math.max(1, Math.round(v)); return `${n} ${n === 1 ? "egg" : "eggs"}`; }
+  return `${fmtNum(v)} ${unit}`;
+}
+const swapCache = new Map();
+function swapsFor(cat) {
+  if (swapCache.has(cat)) return swapCache.get(cat);
+  let out = null;
+  const oil = cat.items.find(([n]) => n === SW.oil.food);
+  if (oil && !isNaN(num(oil[1]))) {
+    const f = num(oil[1]) / SW.oil.baseTsp;
+    out = { sections: [{ title: "Instead of the oil", items: SW.oil.items.map(it => ({ name: it.name, q: fmtAmt(it.amount * f, it.unit) })) }],
+            extras: SW.oil.extras };
+  } else {
+    const anchored = cat.items.map(([n, q]) => ({ q, it: SW_ITEM[SW.anchors[n]] })).filter(x => x.it);
+    const base = anchored.find(x => !isNaN(num(x.q)));
+    if (base) {
+      const f = num(base.q) / base.it.amount, group = SW.groups[base.it.group];
+      const have = new Set(anchored.map(x => x.it.id)), kinds = new Set(anchored.map(x => x.it.kind));
+      const list = group.items.filter(it => it.showWhenInPlan || !have.has(it.id))
+        .map(it => ({ name: it.name, q: fmtAmt(it.amount * f, it.unit), kind: it.kind }));
+      const similar = list.filter(x => kinds.has(x.kind)), other = list.filter(x => !kinds.has(x.kind));
+      const sections = [];
+      if (similar.length) sections.push({ title: "Similar", items: similar });
+      if (other.length) sections.push({ title: "Other " + group.label, items: other });
+      if (sections.length) out = { sections, extras: null };
+    }
+  }
+  swapCache.set(cat, out);
+  return out;
+}
+
 // ---------- state ----------
 const todayName = DAYS[(new Date().getDay() + 6) % 7];
 let day = todayName;
 let view = "day";
 const expanded = new Set();
 const picks = store.get("mealplan.picks", {});
+Object.keys(picks).forEach(k => { if (DAYS.includes(k.split("|")[0])) { picks[(PLANS[0] || {}).id + "|" + k] = picks[k]; delete picks[k]; } });
 const savePicks = () => store.set("mealplan.picks", picks);
 let recipes = store.get("mealplan.recipes", []);
 let recipesState = SCRIPT_URL ? "loading" : "off";
@@ -153,6 +234,12 @@ async function loadRecipes() {
 }
 
 // ---------- day view ----------
+function renderPeople() {
+  const el = document.getElementById("people");
+  el.classList.toggle("hidden", PLANS.length < 2);
+  el.innerHTML = PLANS.map(x => `<button data-person="${esc(x.id)}" class="${x === person ? "on" : ""}" aria-pressed="${x === person}">${esc(x.label)}</button>`).join("");
+}
+
 function renderDays() {
   document.getElementById("days").innerHTML = DAYS.map(d =>
     `<button data-day="${d}" class="${d === day ? "on" : ""}"><b>${d.slice(0,3)}</b><small>${d === todayName ? "today" : "&nbsp;"}</small></button>`
@@ -165,14 +252,14 @@ function recipesBlock(id) {
   if (recipesState === "off") return "";
   if (!list.length) {
     const msg = recipesState === "loading" ? "Loading recipes…" : recipesState === "error" ? "Couldn't load recipes" : "No recipes yet";
-    return `<div class="cat recipes-cat"><div class="row muted"><span class="rdot">★</span><span class="cname">Recipes</span><span class="detail">${msg}</span></div></div>`;
+    return `<div class="cat recipes-cat"><div class="rowline"><div class="row muted"><span class="rdot">★</span><span class="cname">Recipes</span><span class="detail">${msg}</span></div>${acts("")}</div></div>`;
   }
   const open = expanded.has(key);
   return `<div class="cat recipes-cat ${open ? "open" : ""}">
-    <button class="row" data-toggle="${esc(key)}" aria-expanded="${open}">
+    <div class="rowline"><button class="row" data-toggle="${esc(key)}" aria-expanded="${open}">
       <span class="rdot">★</span><span class="cname">Recipes</span>
-      <span class="detail">${list.length} ${list.length === 1 ? "recipe" : "recipes"}</span><span class="chev">${open ? "▾" : "▸"}</span>
-    </button>
+      <span class="detail">${list.length} ${list.length === 1 ? "recipe" : "recipes"}</span>
+    </button>${acts(expBtn(key, open, "recipes"))}</div>
     ${open ? `<div class="drawer rlist">${list.map(r => {
       const st = recipeStats(r), photo = safeUrl(r.photo);
       return `<a class="rcard" href="#recipe-${esc(r.slug)}" data-inapp="1">
@@ -184,33 +271,59 @@ function recipesBlock(id) {
   </div>`;
 }
 
+// Square buttons at the end of a row, styled alike: expand (chevron) or swaps (⇄).
+function expBtn(key, open, label) {
+  return `<button class="sqbtn ${open ? "on" : ""}" data-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} ${esc(label)} options" title="${open ? "Hide" : "Show"} options"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+}
+function swapBtn(key, open, label) {
+  return `<button class="sqbtn ${open ? "on" : ""}" data-toggle="${esc(key)}" aria-expanded="${open}" aria-label="Swaps for ${esc(label)}" title="Swaps">⇄</button>`;
+}
+// One button per row, in one column; the slot stays even when empty so the text lines up.
+function acts(btn) {
+  return `<div class="acts">${btn}</div>`;
+}
+
 function renderMeals() {
   document.getElementById("meals").innerHTML = MEALS.map(m => {
     const cats = categoriesFor(day, m.key);
     const id = mealIdOf(day, m.key);
     const body = cats.map(c => {
-      const cid = `${day}|${m.key}|${c.name}`;
+      const cid = `${person.id}|${day}|${m.key}|${c.name}`;
       const picked = picks[cid];
+      const sw = swapsFor(c), sid = cid + "|swap", sopen = !!sw && expanded.has(sid);
+      const swapItems = sw ? sw.sections.flatMap(x => x.items) : [];
       const single = c.items.length === 1;
       const open = !single && expanded.has(cid);
       let right;
-      if (single) right = `<span class="detail">${esc(c.items[0][0])} · <b>${esc(c.items[0][1])}</b></span>`;
-      else if (picked) right = `<span class="detail chosen">✓ ${esc(picked)} · <b>${esc((c.items.find(i => i[0] === picked) || [,""])[1])}</b></span>`;
+      if (picked) {
+        const q = (c.items.find(i => i[0] === picked) || [, (swapItems.find(x => x.name === picked) || {}).q || ""])[1];
+        right = `<span class="detail chosen">✓ ${esc(picked)} · <b>${esc(q)}</b></span>`;
+      }
+      else if (single) right = `<span class="detail">${esc(c.items[0][0])} · <b>${esc(c.items[0][1])}</b></span>`;
       else right = `<span class="detail">${c.items.length} options</span>`;
-      const tag = single ? "div" : "button";
-      const row = `<${tag} class="row" ${single ? "" : `data-toggle="${esc(cid)}" aria-expanded="${open}"`}>
+      // Rows with options: one expand button; the swaps show inside the same drawer, under the options.
+      // Rows with a single food but swaps (tofu, oil): one ⇄ button. Rows with neither: no button.
+      const key = !single ? cid : sw ? sid : null, isOpen = !single ? open : sopen;
+      const tag = key ? "button" : "div";
+      const row = `<div class="rowline"><${tag} class="row" ${key ? `data-toggle="${esc(key)}" aria-expanded="${isOpen}"` : ""}>
           ${groupIcon(c.name)}<span class="cname">${esc(c.name)}</span>${right}
-          ${single ? "" : `<span class="chev">${open ? "▾" : "▸"}</span>`}
-        </${tag}>`;
+        </${tag}>${acts(!single ? expBtn(cid, open, c.name) : sw ? swapBtn(sid, sopen, c.name) : "")}</div>`;
+      const clear = picked ? ` · <button data-clear="${esc(cid)}">clear choice</button>` : "";
+      const swapHtml = sw ? `${sw.sections.map(sec => `<div class="swap-h">${esc(sec.title)}</div>
+            <div class="items">${sec.items.map(x => `<button class="item ${picked === x.name ? "picked" : ""}" data-pick="${esc(cid)}" data-name="${esc(x.name)}"><span class="n">${esc(x.name)}</span><span class="q">${esc(x.q)}</span></button>`).join("")}</div>`).join("")}
+          ${sw.extras ? `<div class="swap-h">Add freely, on top</div><p class="extras">${sw.extras.map(esc).join(" · ")}</p>` : ""}` : "";
+      const swapPanel = single && sopen ? `<div class="drawer swaps">${swapHtml}
+          <div class="drawer-foot">Amounts match this meal's portion${picked ? clear : ""}</div></div>` : "";
       const list = open ? `<div class="drawer">
           <div class="items">
             ${c.items.map(([n, q]) => `<button class="item ${picked === n ? "picked" : ""}" data-pick="${esc(cid)}" data-name="${esc(n)}"><span class="n">${esc(n)}</span><span class="q">${esc(q)}</span></button>`).join("")}
           </div>
-          <div class="drawer-foot">Pick one${picked ? ` · <button data-clear="${esc(cid)}">clear choice</button>` : ""}</div>
+          ${sw ? `<div class="swaps-in"><div class="swap-title">⇄ Or swap for <span>· amounts match this portion</span></div>${swapHtml}</div>` : ""}
+          <div class="drawer-foot">Pick one${clear}</div>
         </div>` : "";
-      return `<div class="cat ${picked ? "has-pick" : ""} ${open ? "open" : ""}">${row}${list}</div>`;
+      return `<div class="cat ${picked ? "has-pick" : ""} ${open || sopen ? "open" : ""}">${row}${list}${swapPanel}</div>`;
     }).join("");
-    const anyOpen = cats.some(c => expanded.has(`${day}|${m.key}|${c.name}`));
+    const anyOpen = cats.some(c => expanded.has(`${person.id}|${day}|${m.key}|${c.name}`));
     return `<article class="meal" style="--c:${m.color}">
       <div class="meal-head"><h2>${m.title}</h2>
         <button class="all" data-all="${m.key}">${anyOpen ? "Collapse all" : "Expand all"}</button></div>
@@ -253,7 +366,7 @@ function renderRecipe(slug) {
         <h1>${esc(r.name)}</h1>
         <div class="rmeta">
           ${info ? `<span class="pill" style="--c:var(--${info.meal})">${mealLabel(info)}</span>`
-                 : `<span class="pill warn">Unknown meal ID “${esc(r.mealId)}”</span>`}
+                 : `<span class="pill warn">Not part of this plan</span>`}
         </div>
         <div class="facts">
           <div><b>${st.kcal != null ? `~${st.kcal}` : "–"}</b><span>kcal per serving${st.unknown && st.kcal != null ? `*` : ""}</span></div>
@@ -512,7 +625,8 @@ function route() {
     document.getElementById("week-view").classList.toggle("hidden", view !== "week");
     document.getElementById("v-day").classList.toggle("on", view === "day");
     document.getElementById("v-week").classList.toggle("on", view === "week");
-    renderDays(); renderMeals(); renderWeek();
+    renderPeople(); renderDays(); renderMeals(); renderWeek();
+    document.getElementById("units").innerHTML = (P.units || []).map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
   }
 }
 let lastScroll = 0, pendingSlug = null;
@@ -541,6 +655,7 @@ document.addEventListener("click", e => {
   if (t.dataset.confirmRemove) { removeRecipe(t.dataset.confirmRemove, t); return; }
   if (t.dataset.cancelRemove) { route(); return; }
   if (t.id === "addbtn") { inAppNav = true; lastScroll = window.scrollY; location.hash = "add"; return; }
+  if (t.dataset.person) { const pp = PLANS.find(x => x.id === t.dataset.person); if (pp && pp !== person) { usePerson(pp); resetAdd(); route(); } return; }
   if (t.dataset.day) { day = t.dataset.day; route(); }
   else if (t.dataset.pick) {
     const id = t.dataset.pick, n = t.dataset.name;
@@ -550,7 +665,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.clear) { delete picks[t.dataset.clear]; savePicks(); route(); }
   else if (t.dataset.toggle) { const id = t.dataset.toggle; expanded.has(id) ? expanded.delete(id) : expanded.add(id); route(); }
   else if (t.dataset.all) {
-    const ids = categoriesFor(day, t.dataset.all).filter(c => c.items.length > 1).map(c => `${day}|${t.dataset.all}|${c.name}`);
+    const ids = categoriesFor(day, t.dataset.all).filter(c => c.items.length > 1).map(c => `${person.id}|${day}|${t.dataset.all}|${c.name}`);
     const anyOpen = ids.some(id => expanded.has(id));
     ids.forEach(id => anyOpen ? expanded.delete(id) : expanded.add(id)); route();
   }
@@ -559,7 +674,6 @@ document.addEventListener("click", e => {
   else if (t.id === "v-week") { view = "week"; route(); }
 });
 
-document.getElementById("units").innerHTML = P.units.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
 route();
 loadRecipes();
 }

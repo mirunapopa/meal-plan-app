@@ -1,4 +1,6 @@
-window.PLAN = {
+// One entry per person. To add someone, copy this file (e.g. plan-l.js), change id/label and the plan,
+// and add a <script> tag for it in index.html.
+(window.PLANS = window.PLANS || []).push({ id: "m", label: "M", plan: {
  "breakfast": [
   {
    "days": [
@@ -4062,4 +4064,4 @@ window.PLAN = {
    "1 tsp ≈ 4 g"
   ]
  ]
-};
+} });

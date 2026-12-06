@@ -8,13 +8,26 @@ Live: https://mirunapopa.github.io/meal-plan-app/
 - `plan.js`: the plan, extracted from the PDF
 - `foods.js`: rough kcal per 100 g for every food in the plan
 - `icons.js`: pixel icons, one per food group
+- `swaps.js`: substitutions (food groups and oil)
 - `apps-script/Code.gs`: the script that lives in the recipes Google Sheet
+
+## Swaps
+
+`swaps.js` holds the nutritionist's substitution table and the oil/dressing swaps. Amounts in a group are
+equivalent to each other; the app scales them to each meal's own portion (via `anchors`: plan food → table row).
+
+## Adding a person
+
+Copy `plan.js` to e.g. `plan-l.js`, change `id`/`label` and the plan, and add
+`<script src="plan-l.js?v=…"></script>` after `plan.js` in `index.html`. A switcher appears in the header.
+Recipes are shared: a recipe shows for everyone whose plan has that meal (same food groups).
+Bump the `?v=` numbers in `index.html` whenever the scripts change, so phones don't mix old and new files.
 
 ## Meal IDs
 
-Every recipe belongs to one of 18 meals, named after their food groups
+Every recipe belongs to a meal, identified by its combination of food groups
 (for example `legumes` = Saturday lunch, `eggs-potatoes` = Tuesday and Friday dinner).
-The ID is shown on each meal card in the app.
+IDs are worked out automatically in `app.js`; known combinations keep the names in `KNOWN_IDS`.
 
 ## Recipes sheet setup (once)
 
