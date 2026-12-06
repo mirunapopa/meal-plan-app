@@ -269,8 +269,53 @@ function renderRecipe(slug) {
         ${r.notes ? `<h2>Notes</h2><p class="pre">${esc(r.notes)}</p>` : ""}
         ${link ? `<p><a class="ext" href="${esc(link)}" target="_blank" rel="noopener">Original recipe ↗</a></p>` : ""}
         ${info ? `<p class="fine">On the plan: ${info.cats.map(c => esc(c.name)).join(" + ")}. Calories are rough estimates.</p>` : ""}
+        ${SCRIPT_URL ? `<div class="remove" id="remove-box"><button class="rm" data-remove="${esc(r.slug)}">Remove recipe</button></div>` : ""}
       </div>
     </article>`;
+}
+
+function askRemove(slug) {
+  const r = recipes.find(x => x.slug === slug);
+  const needPass = !store.get("mealplan.passcode", "");
+  document.getElementById("remove-box").innerHTML = `
+    <p class="rmq">Remove <b>${esc(r.name)}</b>? It's deleted from your sheet, and its photo goes to Drive's trash.</p>
+    ${needPass ? `<label class="rmpass">Passcode<input id="rm-pass" type="password" autocomplete="current-password"></label>` : ""}
+    <p class="error hidden" id="rm-error"></p>
+    <div class="rmbtns"><button class="rm danger" data-confirm-remove="${esc(slug)}">Yes, remove</button>
+    <button class="rm plain" data-cancel-remove="1">Cancel</button></div>`;
+}
+
+async function removeRecipe(slug, btn) {
+  const r = recipes.find(x => x.slug === slug);
+  const fail = msg => {
+    const err = document.getElementById("rm-error");
+    if (err) { err.textContent = msg; err.classList.remove("hidden"); }
+    btn.disabled = false; btn.textContent = "Yes, remove";
+  };
+  if (!r) return;
+  if (!r.row) { loadRecipes(); return fail("Still syncing with the sheet. Try again in a few seconds."); }
+  const passInput = document.getElementById("rm-pass");
+  const passcode = store.get("mealplan.passcode", "") || (passInput ? passInput.value.trim() : "");
+  if (!passcode) return fail("Enter your passcode.");
+  btn.disabled = true; btn.textContent = "Removing…";
+  try {
+    const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ passcode, action: "delete", row: r.row, name: r.name }) });
+    const data = await res.json();
+    if (!data.ok) {
+      if (data.error === "wrong-passcode") { store.del("mealplan.passcode"); askRemove(slug); return fail("That passcode doesn't match the PASSCODE in your sheet's script settings."); }
+      if (data.error === "not-found") { loadRecipes(); return fail("This recipe changed in the sheet meanwhile. Refreshing; try again in a moment."); }
+      if (data.error === "no-passcode-set") return fail("Your sheet's script has no PASSCODE yet.");
+      return fail(/delete|unknown/i.test(data.error) ? "Your sheet's script needs updating before it can remove recipes." : "Couldn't remove: " + data.error);
+    }
+    store.set("mealplan.passcode", passcode);
+    const raw = store.get("mealplan.recipes", []).filter(x => !(x.row === r.row && x.name === r.name));
+    store.set("mealplan.recipes", raw);
+    recipes = recipes.filter(x => x !== r);
+    if (inAppNav && history.length > 1) history.back(); else location.hash = "";
+    loadRecipes();
+  } catch (e) {
+    fail(e.message === "Failed to fetch" ? "No connection to the sheet. Check your internet and try again." : e.message);
+  }
 }
 
 // ---------- add page ----------
@@ -439,6 +484,9 @@ document.addEventListener("click", e => {
     if (inAppNav && history.length > 1) history.back(); else location.hash = "";
     return;
   }
+  if (t.dataset.remove) { askRemove(t.dataset.remove); return; }
+  if (t.dataset.confirmRemove) { removeRecipe(t.dataset.confirmRemove, t); return; }
+  if (t.dataset.cancelRemove) { route(); return; }
   if (t.id === "addbtn") { inAppNav = true; lastScroll = window.scrollY; location.hash = "add"; return; }
   if (t.dataset.day) { day = t.dataset.day; route(); }
   else if (t.dataset.pick) {
