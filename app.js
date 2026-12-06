@@ -13,7 +13,8 @@ const SCRIPT_URL = store.get("mealplan.scriptUrl", "") || SCRIPT_URL_DEFAULT;
 const PLANS = window.PLANS || (window.PLAN ? [{ id: "m", label: "M", plan: window.PLAN }] : []);
 const KCAL = Object.assign({}, window.KCAL);
 const SW = window.SWAPS;
-Object.entries(SW.foods).forEach(([n, f]) => { if (KCAL[n] == null) KCAL[n] = f.kcal; });
+const EXTRA = window.EXTRA_FOODS || {};
+[SW.foods, EXTRA].forEach(t => Object.entries(t).forEach(([n, f]) => { if (KCAL[n] == null) KCAL[n] = f.kcal; }));
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const MEALS = [
   { key: "breakfast", title: "Breakfast", color: "var(--breakfast)" },
@@ -95,7 +96,7 @@ PLANS.forEach(({ plan }) => {
   plan.breakfast.forEach(g => walk(g.cats)); plan.snack.forEach(g => walk(g.cats));
   Object.values(plan.meals).forEach(d => { walk(d.lunch); walk(d.dinner); });
 });
-Object.entries(SW.foods).forEach(([n, f]) => { if (!FOOD[n.toLowerCase()]) addFood(n, f.group); });
+[SW.foods, EXTRA].forEach(t => Object.entries(t).forEach(([n, f]) => { if (!FOOD[n.toLowerCase()]) addFood(n, f.group); }));
 const ALIAS = {
   "olive oil": "Extra virgin olive oil", "oil": "Extra virgin olive oil",
   "eggs": "Hen's egg", "egg": "Hen's egg",
@@ -111,6 +112,7 @@ const ALIAS = {
   "walnuts": "Dried walnuts", "cashews": "Cashew nuts", "pistachios": "Pistachio nuts", "spinach": "Spinach",
   "mayo": "Mayonnaise", "nut butter": "Nut butter", "almond butter": "Almond butter", "tortellini": "Tortellini/ravioli",
   "ravioli": "Tortellini/ravioli", "rice cakes": "Rice/corn cakes", "corn cakes": "Rice/corn cakes", "seitan": "Seitan",
+  "garlic cloves": "Garlic", "garlic clove": "Garlic", "soya sauce": "Soy sauce", "tamari": "Soy sauce",
   "mushroom": "Mushrooms", "cucumber": "Cucumbers", "lettuce": "Lettuce", "rocket": "Arugula", "banana": "Bananas", "apple": "Apples",
 };
 Object.entries(ALIAS).forEach(([a, n]) => { const f = FOOD[n.toLowerCase()]; if (f) FOOD[a] = f; });
@@ -128,7 +130,7 @@ function parseIngredient(text) {
     const n = parseFloat(m[1].replace(",", "."));
     const u = (m[2] || "").toLowerCase();
     qty = { n, unit: m[2] || (food && food.group === "Eggs" ? "eggs" : "") };
-    const tsp = !food ? 4 : food.name === "Jam" ? 10 : (SW.foods[food.name] && SW.foods[food.name].tsp) || 4;
+    const tsp = !food ? 4 : food.name === "Jam" ? 10 : ((SW.foods[food.name] || EXTRA[food.name] || {}).tsp) || 4;
     if (/^(g|gr|grams?|ml)$/.test(u)) grams = n;
     else if (/^(kg|l)$/.test(u)) grams = n * 1000;
     else if (/^(tsp|teaspoons?)$/.test(u)) grams = n * tsp;
@@ -376,7 +378,7 @@ function renderRecipe(slug) {
         <ul class="ing">${st.parts.map(p => {
           const per = p.qty ? `${fmtNum(p.qty.n / st.servings)}${p.qty.unit ? " " + p.qty.unit : ""}` : "";
           const plan = planPortion(p.food);
-          return `<li>${p.food ? groupIcon(p.food.group) : `<span class="px blank"></span>`}
+          return `<li>${p.food ? foodIcon(p.food) : `<span class="px blank"></span>`}
             <span class="itext">${esc(p.text)}</span>
             <span class="iper">${per ? `<b>${per}</b>` : ""}${plan ? `<small>plan: ${esc(plan)}</small>` : ""}</span></li>`;
         }).join("")}</ul>
@@ -498,7 +500,7 @@ function renderAdd(editSlug) {
     const st = recipeStats({ ingredients: form.ingredients.value, servings: form.servings.value });
     const box = document.getElementById("ing-preview");
     if (!st.parts.length) { box.innerHTML = ""; return; }
-    box.innerHTML = `<div class="chips">${st.parts.map(p => `<span class="chip ${p.food ? "" : "unk"}">${p.food ? groupIcon(p.food.group) : ""}${esc(p.food ? p.food.name : p.text)}</span>`).join("")}</div>
+    box.innerHTML = `<div class="chips">${st.parts.map(p => `<span class="chip ${p.food ? "" : "unk"}">${p.food ? foodIcon(p.food) : ""}${esc(p.food ? p.food.name : p.text)}</span>`).join("")}</div>
       <div class="hint">${st.kcal != null ? `≈ ${st.kcal} kcal per serving` : "Add amounts to estimate calories"}${st.unknown ? ` · ${st.unknown} not recognised` : ""}</div>`;
   };
   form.ingredients.addEventListener("input", updatePreview);

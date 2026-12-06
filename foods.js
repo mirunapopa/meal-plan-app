@@ -156,3 +156,9 @@ window.KCAL = {
  "Yellowtail catfish": 105,
  "Zucchini": 17
 };
+
+// Common recipe ingredients that are not in the plan: group, kcal per 100 g (rough), grams per tsp.
+window.EXTRA_FOODS = {
+  "Garlic":    { group: "Vegetables", kcal: 149, tsp: 3 },
+  "Soy sauce": { group: "Condiments", kcal: 53,  tsp: 6 },
+};
