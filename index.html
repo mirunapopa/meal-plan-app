@@ -24,7 +24,7 @@
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 110px; }
 
   header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
   h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
@@ -93,152 +93,118 @@
   .note p { margin: 0; color: #3c423e; }
   .note dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
   .note dt { color: var(--muted); } .note dd { margin: 0; font-weight: 600; }
+
+  /* icons */
+  .px { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+  .px.blank { display: inline-block; }
+  .mid { display: inline-block; margin-top: 3px; font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted);
+    background: #f2f0ea; border-radius: 6px; padding: 2px 6px; }
+
+  /* recipes inside a meal */
+  .recipes-cat { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 4px; border-radius: 0 0 10px 10px; }
+  .rdot { width: 20px; text-align: center; color: var(--c); flex: none; }
+  .row.muted .cname { color: var(--muted); }
+  .rlist { display: grid; gap: 6px; padding-left: 10px; }
+  .rcard { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; background: var(--card);
+    border: 1px solid var(--line); color: var(--ink); text-decoration: none; min-height: 52px; }
+  .rcard img, .rcard .noimg { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+  .rcard .noimg { display: grid; place-items: center; background: #f2f0ea; }
+  .rname { font-weight: 600; }
+  .rkcal { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; padding-right: 4px; }
+
+  /* bottom add button */
+  .addbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 70%, rgba(246,244,239,0)); display: flex; justify-content: center; }
+  .addbar button, .save { width: 100%; max-width: 520px; border: 0; border-radius: 14px; background: var(--ink); color: #fff;
+    font-size: 17px; font-weight: 700; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .save:disabled { opacity: .6; }
+
+  /* sub pages */
+  .page { max-width: 720px; margin: 0 auto; }
+  .back { border: 0; background: none; font-size: 16px; font-weight: 600; color: var(--accent); padding: 8px 0 14px; min-height: 44px; }
+  .empty { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; color: var(--muted); }
+  .recipe { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .recipe .hero { display: block; width: 100%; max-height: 380px; object-fit: cover; }
+  .rbody { padding: 18px 20px 22px; }
+  .rbody h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.15; }
+  .rbody h2 { font-size: 16px; margin: 22px 0 8px; } .rbody h2 small { color: var(--muted); font-weight: 500; }
+  .rmeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rmeta .mid { margin: 0; }
+  .pill { font-size: 13px; font-weight: 700; color: #fff; background: var(--c); border-radius: 999px; padding: 3px 10px; }
+  .pill.warn { background: #b4532a; }
+  .facts { display: flex; gap: 10px; margin-top: 16px; }
+  .facts div { flex: 1; background: #f7f5f0; border-radius: 12px; padding: 10px 12px; }
+  .facts b { display: block; font-size: 22px; } .facts span { font-size: 13px; color: var(--muted); }
+  .ing { list-style: none; margin: 0; padding: 0; }
+  .ing li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ing li:last-child { border-bottom: 0; }
+  .itext { flex: 1; }
+  .iper { text-align: right; font-size: 14px; white-space: nowrap; } .iper small { display: block; color: var(--muted); font-size: 12px; }
+  .pre { white-space: pre-wrap; margin: 0; }
+  .fine { font-size: 13px; color: var(--muted); }
+  .ext { color: var(--accent); font-weight: 600; }
+
+  .addform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 22px; display: grid; gap: 12px; }
+  .addform h1 { margin: 0; font-size: 24px; }
+  .addform label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+  .addform label small { font-weight: 500; color: var(--muted); }
+  .addform input, .addform select, .addform textarea { font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid #d9d4c8;
+    border-radius: 10px; background: #fff; color: var(--ink); width: 100%; }
+  .addform input:focus, .addform select:focus, .addform textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { margin: -6px 0 0; font-size: 13px; color: var(--muted); }
+  .ing-preview .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: #f2f0ea; border-radius: 999px; padding: 3px 10px 3px 6px; }
+  .chip .px { width: 16px; height: 16px; } .chip.unk { color: var(--muted); padding-left: 10px; text-decoration: underline dotted; }
+  .photo-preview { width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; }
+  .notice { margin: 0; background: #fff4dc; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .error { margin: 0; color: #b3261e; font-weight: 600; font-size: 14px; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <h1>My meal plan</h1>
-      <div class="sub" id="sub"></div>
-    </div>
-    <div class="views">
-      <button id="v-day" class="on">Day</button>
-      <button id="v-week">Week</button>
-    </div>
-  </header>
+  <div id="main-view">
+    <header>
+      <div>
+        <h1>My meal plan</h1>
+        <div class="sub">Weekly food plan</div>
+      </div>
+      <div class="views">
+        <button id="v-day" class="on">Day</button>
+        <button id="v-week">Week</button>
+      </div>
+    </header>
 
-  <section id="day-view">
-    <nav class="days" id="days"></nav>
-    <div class="meals" id="meals"></div>
-  </section>
+    <section id="day-view">
+      <nav class="days" id="days"></nav>
+      <div class="meals" id="meals"></div>
+    </section>
 
-  <section id="week-view" class="hidden">
-    <div class="week"><table id="week-table"></table></div>
-  </section>
+    <section id="week-view" class="hidden">
+      <div class="week"><table id="week-table"></table></div>
+    </section>
 
-  <div class="notes">
-    <div class="note">
-      <h3>How to use it</h3>
-      <p>For each meal, choose <b>one food from each category</b>; amounts are the portion for that food. Vary your choices through the week. Tap a food to mark what you picked; tap it again to undo.</p>
-    </div>
-    <div class="note">
-      <h3>Measurements</h3>
-      <dl id="units"></dl>
+    <div class="notes">
+      <div class="note">
+        <h3>How to use it</h3>
+        <p>For each meal, choose <b>one food from each category</b>; amounts are the portion for that food. Vary your choices through the week. Tap a food to mark what you picked; tap it again to undo.</p>
+      </div>
+      <div class="note">
+        <h3>Measurements</h3>
+        <dl id="units"></dl>
+      </div>
     </div>
   </div>
+
+  <section id="recipe-view" class="page hidden"></section>
+  <section id="add-view" class="page hidden"></section>
 </div>
 
+<div class="addbar" id="addbar"><button id="addbtn">+ Add a recipe</button></div>
+
 <script src="plan.js"></script>
-<script>
-const P = window.PLAN;
-const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-const MEALS = [
-  { key: "breakfast", title: "Breakfast", color: "var(--breakfast)" },
-  { key: "lunch",     title: "Lunch",     color: "var(--lunch)" },
-  { key: "snack",     title: "Afternoon snack", color: "var(--snack)" },
-  { key: "dinner",    title: "Dinner",    color: "var(--dinner)" },
-];
-const todayName = DAYS[(new Date().getDay() + 6) % 7];
-let day = todayName;
-const expanded = new Set();
-let picks = {};
-try { picks = JSON.parse(localStorage.getItem("mealplan.picks") || "{}"); } catch (e) {}
-const savePicks = () => { try { localStorage.setItem("mealplan.picks", JSON.stringify(picks)); } catch (e) {} };
-
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
-
-function categoriesFor(d, meal) {
-  if (meal === "lunch" || meal === "dinner") return P.meals[d][meal];
-  return P[meal].find(g => g.days.includes(d)).cats;
-}
-
-function render() {
-  document.getElementById("days").innerHTML = DAYS.map(d =>
-    `<button data-day="${d}" class="${d === day ? "on" : ""}"><b>${d.slice(0,3)}</b><small>${d === todayName ? "today" : "&nbsp;"}</small></button>`
-  ).join("");
-
-  document.getElementById("meals").innerHTML = MEALS.map(m => {
-    const cats = categoriesFor(day, m.key);
-    const body = cats.map(c => {
-      const id = `${day}|${m.key}|${c.name}`;
-      const picked = picks[id];
-      const single = c.items.length === 1;
-      const open = !single && expanded.has(id);
-      let right;
-      if (single) right = `<span class="detail">${esc(c.items[0][0])} · <b>${esc(c.items[0][1])}</b></span>`;
-      else if (picked) right = `<span class="detail chosen">✓ ${esc(picked)} · <b>${esc(c.items.find(i => i[0] === picked)[1])}</b></span>`;
-      else right = `<span class="detail">${c.items.length} options</span>`;
-      const row = `<${single ? "div" : "button"} class="row" ${single ? "" : `data-toggle="${esc(id)}" aria-expanded="${open}"`}>
-          <span class="dot"></span><span class="cname">${esc(c.name)}</span>${right}
-          ${single ? "" : `<span class="chev">${open ? "▾" : "▸"}</span>`}
-        </${single ? "div" : "button"}>`;
-      const list = open ? `<div class="drawer">
-          <div class="items">
-            ${c.items.map(([n, q]) => `<button class="item ${picked === n ? "picked" : ""}" data-pick="${esc(id)}" data-name="${esc(n)}"><span class="n">${esc(n)}</span><span class="q">${esc(q)}</span></button>`).join("")}
-          </div>
-          <div class="drawer-foot">Pick one${picked ? ` · <button data-clear="${esc(id)}">clear choice</button>` : ""}</div>
-        </div>` : "";
-      return `<div class="cat ${picked ? "has-pick" : ""} ${open ? "open" : ""}">${row}${list}</div>`;
-    }).join("");
-    const anyOpen = cats.some(c => expanded.has(`${day}|${m.key}|${c.name}`));
-    return `<article class="meal" style="--c:${m.color}">
-      <div class="meal-head"><h2>${m.title}</h2>
-        <button class="all" data-all="${m.key}">${anyOpen ? "Collapse all" : "Expand all"}</button></div>
-      <div class="cats">${body}</div>
-    </article>`;
-  }).join("");
-}
-
-function renderWeek() {
-  const names = cats => cats.map(c => esc(c.name)).join(" · ");
-  document.getElementById("week-table").innerHTML =
-    `<thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Snack</th><th>Dinner</th></tr></thead><tbody>` +
-    DAYS.map(d => `<tr class="${d === todayName ? "today" : ""}">
-      <th><button data-goto="${d}">${d}</button></th>
-      <td>${names(categoriesFor(d, "breakfast"))}</td>
-      <td>${names(categoriesFor(d, "lunch"))}</td>
-      <td>${names(categoriesFor(d, "snack"))}</td>
-      <td>${names(categoriesFor(d, "dinner"))}</td>
-    </tr>`).join("") + `</tbody>`;
-}
-
-function setView(v) {
-  document.getElementById("day-view").classList.toggle("hidden", v !== "day");
-  document.getElementById("week-view").classList.toggle("hidden", v !== "week");
-  document.getElementById("v-day").classList.toggle("on", v === "day");
-  document.getElementById("v-week").classList.toggle("on", v === "week");
-}
-
-document.addEventListener("click", e => {
-  const t = e.target.closest("button");
-  if (!t) return;
-  if (t.dataset.day) { day = t.dataset.day; render(); }
-  else if (t.dataset.pick) {
-    const id = t.dataset.pick, n = t.dataset.name;
-    if (picks[id] === n) delete picks[id]; else picks[id] = n;
-    savePicks(); render();
-  }
-  else if (t.dataset.clear) { delete picks[t.dataset.clear]; savePicks(); render(); }
-  else if (t.dataset.toggle) {
-    const id = t.dataset.toggle;
-    expanded.has(id) ? expanded.delete(id) : expanded.add(id); render();
-  }
-  else if (t.dataset.all) {
-    const ids = categoriesFor(day, t.dataset.all).filter(c => c.items.length > 1).map(c => `${day}|${t.dataset.all}|${c.name}`);
-    const anyOpen = ids.some(id => expanded.has(id));
-    ids.forEach(id => anyOpen ? expanded.delete(id) : expanded.add(id)); render();
-  }
-  else if (t.dataset.goto) { day = t.dataset.goto; render(); setView("day"); window.scrollTo(0, 0); }
-  else if (t.id === "v-day") setView("day");
-  else if (t.id === "v-week") setView("week");
-});
-
-document.getElementById("sub").textContent = "Weekly food plan";
-document.getElementById("units").innerHTML = P.units.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
-render();
-renderWeek();
-</script>
+<script src="foods.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
