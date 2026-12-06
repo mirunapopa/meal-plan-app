@@ -8,6 +8,9 @@
  * GET  → { ok, recipes: [...] }            reading is open (recipes are not secret)
  * POST → { passcode, action: "check" }     checks the passcode
  * POST → { passcode, recipe, photo? }      adds a recipe row (and saves the photo)
+ * POST → { passcode, action: "update", row, name, recipe, photo? }
+ *                                          rewrites that row (if its name still matches);
+ *                                          a new photo replaces the old one (old goes to trash)
  * POST → { passcode, action: "delete", row, name }
  *                                          removes that row (if its name still matches)
  *                                          and moves its photo to Drive's trash
@@ -17,7 +20,7 @@ const PHOTO_FOLDER = 'Meal plan recipe photos';
 const HEADERS = ['Name', 'Meal ID', 'Servings', 'Ingredients', 'Steps', 'Notes', 'Link', 'Photo', 'Added'];
 
 function doGet() {
-  return json({ ok: true, recipes: readRecipes() });
+  return json({ ok: true, version: 2, recipes: readRecipes() });  // version 2: supports update
 }
 
 function doPost(e) {
@@ -33,6 +36,7 @@ function doPost(e) {
     if (!clean(r.name) || !clean(r.mealId) || !clean(r.ingredients)) {
       return json({ ok: false, error: 'missing-fields' });
     }
+    if (body.action === 'update') return updateRecipe(Number(body.row), String(body.name || ''), r, body.photo);
 
     const photo = body.photo && body.photo.data ? savePhoto(body.photo, r.name) : '';
     const values = {
@@ -100,6 +104,44 @@ function readRecipes() {
     });
 }
 
+function updateRecipe(rowNumber, name, r, newPhoto) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet();
+    const head = ensureHeaders(sheet);
+    if (!(rowNumber >= 2 && rowNumber <= sheet.getLastRow())) return json({ ok: false, error: 'not-found' });
+    const row = sheet.getRange(rowNumber, 1, 1, head.length).getDisplayValues()[0];
+    if (row[head.indexOf('Name')].trim() !== name.trim()) return json({ ok: false, error: 'not-found' });
+    const oldPhoto = row[head.indexOf('Photo')];
+    let photo = oldPhoto;
+    if (newPhoto && newPhoto.data) {
+      photo = savePhoto(newPhoto, r.name);
+      trashPhoto(oldPhoto);
+    }
+    const values = {
+      'Name': clean(r.name),
+      'Meal ID': clean(r.mealId),
+      'Servings': Number(r.servings) > 0 ? Number(r.servings) : 1,
+      'Ingredients': clean(r.ingredients),
+      'Steps': clean(r.steps),
+      'Notes': clean(r.notes),
+      'Link': clean(r.link),
+      'Photo': photo,
+    };
+    Object.keys(values).forEach(h => sheet.getRange(rowNumber, head.indexOf(h) + 1).setValue(values[h]));
+    return json({ ok: true, photo: photo });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function trashPhoto(url) {
+  const m = String(url || '').match(/[?&]id=([\w-]+)/);
+  if (!m) return;
+  try { DriveApp.getFileById(m[1]).setTrashed(true); } catch (err) { /* already gone: fine */ }
+}
+
 function deleteRecipe(rowNumber, name) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -111,10 +153,7 @@ function deleteRecipe(rowNumber, name) {
     const nameCol = head.indexOf('Name'), photoCol = head.indexOf('Photo');
     // The row must still be the same recipe (rows shift if the sheet was edited meanwhile).
     if (nameCol === -1 || row[nameCol].trim() !== name.trim()) return json({ ok: false, error: 'not-found' });
-    const m = photoCol === -1 ? null : String(row[photoCol]).match(/[?&]id=([\w-]+)/);
-    if (m) {
-      try { DriveApp.getFileById(m[1]).setTrashed(true); } catch (err) { /* photo already gone: fine */ }
-    }
+    if (photoCol !== -1) trashPhoto(row[photoCol]);
     sheet.deleteRow(rowNumber);
     return json({ ok: true });
   } finally {

@@ -118,6 +118,7 @@ const picks = store.get("mealplan.picks", {});
 const savePicks = () => store.set("mealplan.picks", picks);
 let recipes = store.get("mealplan.recipes", []);
 let recipesState = SCRIPT_URL ? "loading" : "off";
+let scriptVersion = store.get("mealplan.scriptVersion", 1); // 2+ can update recipes
 let inAppNav = false;
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -142,6 +143,8 @@ async function loadRecipes() {
     if (!data.ok) throw new Error(data.error || "failed");
     recipes = withSlugs(data.recipes || []);
     store.set("mealplan.recipes", data.recipes || []);
+    scriptVersion = data.version || 1;
+    store.set("mealplan.scriptVersion", scriptVersion);
     recipesState = "ok";
   } catch (e) {
     recipesState = recipes.length ? "stale" : "error";
@@ -269,7 +272,9 @@ function renderRecipe(slug) {
         ${r.notes ? `<h2>Notes</h2><p class="pre">${esc(r.notes)}</p>` : ""}
         ${link ? `<p><a class="ext" href="${esc(link)}" target="_blank" rel="noopener">Original recipe ↗</a></p>` : ""}
         ${info ? `<p class="fine">On the plan: ${info.cats.map(c => esc(c.name)).join(" + ")}. Calories are rough estimates.</p>` : ""}
-        ${SCRIPT_URL ? `<div class="remove" id="remove-box"><button class="rm" data-remove="${esc(r.slug)}">Remove recipe</button></div>` : ""}
+        ${SCRIPT_URL ? `<div class="remove" id="remove-box"><div class="rmbtns">
+          ${scriptVersion >= 2 ? `<button class="rm plain" data-edit="${esc(r.slug)}">Edit recipe</button>` : ""}
+          <button class="rm" data-remove="${esc(r.slug)}">Remove recipe</button></div></div>` : ""}
       </div>
     </article>`;
 }
@@ -320,18 +325,26 @@ async function removeRecipe(slug, btn) {
 
 // ---------- add page ----------
 let photoData = null;
-function renderAdd() {
+function renderAdd(editSlug) {
   const el = document.getElementById("add-view");
-  if (el.dataset.ready) return;
-  el.dataset.ready = "1";
+  const mode = editSlug ? "edit:" + editSlug : "add";
+  const editing = editSlug ? recipes.find(x => x.slug === editSlug) : null;
+  if (editSlug && !editing) {
+    el.dataset.ready = "";
+    el.innerHTML = `<button class="back" data-back="1">← Back</button><div class="empty">${recipesState === "loading" ? "Loading recipe…" : "This recipe wasn't found."}</div>`;
+    return;
+  }
+  if (el.dataset.ready === mode) return;
+  el.dataset.ready = mode;
+  photoData = null;
   const options = MEALS.map(m => `<optgroup label="${m.title}">${
     Object.values(MEAL_INFO).filter(i => i.meal === m.key).map(i =>
       `<option value="${i.id}">${m.key === "snack" ? "Snack" : m.title} · ${dayRange(i.days)} · ${i.cats.filter(c => !["Vegetables","Oil"].includes(c.name)).map(c => c.name).join(" + ")}</option>`).join("")
   }</optgroup>`).join("");
   const preId = mealIdOf(day, nextMealKey());
   el.innerHTML = `<button class="back" data-back="1">← Back</button>
-    <form class="addform" id="addform" novalidate>
-      <h1>Add a recipe</h1>
+    <form class="addform" id="addform" novalidate data-edit="${editing ? esc(editing.slug) : ""}">
+      <h1>${editing ? "Edit recipe" : "Add a recipe"}</h1>
       ${SCRIPT_URL ? "" : `<p class="notice">Saving isn't connected yet: the recipes sheet script still needs to be set up.</p>`}
       <label>Name<input name="name" required autocomplete="off" placeholder="Lentil & carrot stew"></label>
       <label>Which meal is it for?<select name="mealId" required>${options}</select></label>
@@ -343,14 +356,25 @@ function renderAdd() {
       <label>Steps<textarea name="steps" rows="5"></textarea></label>
       <label>Notes<textarea name="notes" rows="2"></textarea></label>
       <label>Link to original recipe<input name="link" type="url" inputmode="url" placeholder="https://…"></label>
-      <label>Photo<input name="photo" type="file" accept="image/*"></label>
+      <label>${editing && safeUrl(editing.photo) ? "Replace photo" : "Photo"}<input name="photo" type="file" accept="image/*"></label>
       <img id="photo-preview" class="photo-preview hidden" alt="">
       <label id="pass-label" class="${store.get("mealplan.passcode", "") ? "hidden" : ""}">Passcode <small>(the one you set in the sheet's script; asked once per device)</small><input name="passcode" type="password" autocomplete="current-password"></label>
       <p class="error hidden" id="add-error"></p>
-      <button class="save" type="submit" id="save-btn">Save recipe</button>
+      <button class="save" type="submit" id="save-btn">${editing ? "Save changes" : "Save recipe"}</button>
     </form>`;
   const form = el.querySelector("form");
   form.mealId.value = preId;
+  if (editing) {
+    if (MEAL_INFO[editing.mealId]) form.mealId.value = editing.mealId;
+    form.name.value = editing.name || "";
+    form.servings.value = parseFloat(editing.servings) || 1;
+    form.ingredients.value = splitIngredients(editing.ingredients).join("\n");
+    form.steps.value = editing.steps || "";
+    form.notes.value = editing.notes || "";
+    form.link.value = editing.link || "";
+    const cur = safeUrl(editing.photo);
+    if (cur) { const prev = document.getElementById("photo-preview"); prev.src = cur; prev.classList.remove("hidden"); }
+  }
   const updateHint = () => {
     const i = MEAL_INFO[form.mealId.value];
     document.getElementById("meal-hint").textContent = `${mealLabel(i)} · ${i.cats.map(c => c.name).join(" + ")}`;
@@ -365,12 +389,13 @@ function renderAdd() {
       <div class="hint">${st.kcal != null ? `≈ ${st.kcal} kcal per serving` : "Add amounts to estimate calories"}${st.unknown ? ` · ${st.unknown} not recognised` : ""}</div>`;
   };
   form.ingredients.addEventListener("input", updatePreview);
+  updatePreview();
   form.servings.addEventListener("input", updatePreview);
   form.photo.addEventListener("change", async () => {
     photoData = null;
     const prev = document.getElementById("photo-preview");
     const f = form.photo.files[0];
-    if (!f) { prev.classList.add("hidden"); return; }
+    if (!f) { if (!editing || !safeUrl(editing.photo)) prev.classList.add("hidden"); else prev.src = safeUrl(editing.photo); return; }
     try {
       photoData = await shrinkPhoto(f);
       prev.src = "data:image/jpeg;base64," + photoData;
@@ -414,13 +439,18 @@ async function saveRecipe(form) {
   if (!SCRIPT_URL) return showError("Saving isn't connected yet.");
   const passcode = store.get("mealplan.passcode", "") || v("passcode");
   if (!passcode) return showError("Enter your passcode.");
+  const editSlug = form.dataset.edit;
+  const editing = editSlug ? recipes.find(x => x.slug === editSlug) : null;
+  if (editSlug && (!editing || !editing.row)) { loadRecipes(); return showError("Still syncing with the sheet. Try again in a few seconds."); }
   const btn = document.getElementById("save-btn");
+  const idleText = btn.textContent;
   btn.disabled = true; btn.textContent = photoData ? "Uploading photo…" : "Saving…";
   const recipe = { name: v("name"), mealId: form.mealId.value, servings: v("servings") || "1",
     ingredients: splitIngredients(form.ingredients.value).join("; "), steps: v("steps"), notes: v("notes"), link: v("link") };
   try {
-    const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({
-      passcode, recipe, photo: photoData ? { data: photoData, mimeType: "image/jpeg" } : null }) });
+    const photo = photoData ? { data: photoData, mimeType: "image/jpeg" } : null;
+    const payload = editing ? { passcode, action: "update", row: editing.row, name: editing.name, recipe, photo } : { passcode, recipe, photo };
+    const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
     const data = await res.json();
     if (!data.ok) {
       if (data.error === "wrong-passcode") {
@@ -428,24 +458,40 @@ async function saveRecipe(form) {
         document.getElementById("pass-label").classList.remove("hidden");
         throw new Error("That passcode doesn't match the PASSCODE in your sheet's script settings.");
       }
+      if (data.error === "not-found") { loadRecipes(); throw new Error("This recipe changed in the sheet meanwhile. Refreshing; try again in a moment."); }
       throw new Error(data.error === "no-passcode-set"
         ? "Your Google sheet's script has no PASSCODE yet, so nothing can be saved. Add it in Apps Script → Project Settings (gear) → Script properties, then try again here."
         : "Couldn't save: " + data.error);
     }
     store.set("mealplan.passcode", passcode);
-    const saved = { ...recipe, photo: data.photo || "" };
-    const raw = [...store.get("mealplan.recipes", []), saved];
-    store.set("mealplan.recipes", raw);
-    recipes = withSlugs(raw);
-    const slug = recipes[recipes.length - 1].slug;
+    let raw = store.get("mealplan.recipes", []), slug;
+    if (editing) {
+      const saved = { ...recipe, row: editing.row, photo: data.photo != null ? data.photo : editing.photo };
+      raw = raw.map(x => (x.row === editing.row && x.name === editing.name ? saved : x));
+      store.set("mealplan.recipes", raw);
+      recipes = withSlugs(raw);
+      slug = (recipes.find(x => x.row === editing.row) || {}).slug;
+    } else {
+      raw = [...raw, { ...recipe, photo: data.photo || "" }];
+      store.set("mealplan.recipes", raw);
+      recipes = withSlugs(raw);
+      slug = recipes[recipes.length - 1].slug;
+    }
+    const saved = recipe;
     resetAdd();
     expanded.add(`${saved.mealId}|recipes`);
-    location.replace("#recipe-" + slug);
+    if (editing && inAppNav && history.length > 1) {
+      // Came here from the recipe page: step back to it (so Back later returns to the plan).
+      pendingSlug = slug;
+      history.back();
+    } else {
+      location.replace("#recipe-" + slug);
+    }
     loadRecipes();
   } catch (e) {
     showError(e.message === "Failed to fetch" ? "No connection to the sheet. Check your internet and try again." : e.message);
   } finally {
-    btn.disabled = false; btn.textContent = "Save recipe";
+    btn.disabled = false; btn.textContent = idleText;
   }
 }
 function resetAdd() { photoData = null; delete document.getElementById("add-view").dataset.ready; }
@@ -459,6 +505,7 @@ function route() {
   const h = location.hash.slice(1);
   if (h.startsWith("recipe-")) { renderRecipe(h.slice(7)); show("recipe-view"); }
   else if (h === "add") { renderAdd(); show("add-view"); }
+  else if (h.startsWith("edit-")) { renderAdd(h.slice(5)); show("add-view"); }
   else {
     show("main-view");
     document.getElementById("day-view").classList.toggle("hidden", view !== "day");
@@ -468,8 +515,13 @@ function route() {
     renderDays(); renderMeals(); renderWeek();
   }
 }
-let lastScroll = 0;
+let lastScroll = 0, pendingSlug = null;
 window.addEventListener("hashchange", () => {
+  if (pendingSlug) {
+    const want = "recipe-" + pendingSlug;
+    pendingSlug = null;
+    if (location.hash.slice(1) !== want) { location.replace("#" + want); return; }
+  }
   const h = location.hash.slice(1);
   route();
   if (!h) requestAnimationFrame(() => window.scrollTo(0, lastScroll)); else window.scrollTo(0, 0);
@@ -484,6 +536,7 @@ document.addEventListener("click", e => {
     if (inAppNav && history.length > 1) history.back(); else location.hash = "";
     return;
   }
+  if (t.dataset.edit) { inAppNav = true; location.hash = "edit-" + t.dataset.edit; return; }
   if (t.dataset.remove) { askRemove(t.dataset.remove); return; }
   if (t.dataset.confirmRemove) { removeRecipe(t.dataset.confirmRemove, t); return; }
   if (t.dataset.cancelRemove) { route(); return; }
