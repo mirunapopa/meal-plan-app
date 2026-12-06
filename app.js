@@ -300,7 +300,7 @@ function renderAdd() {
       <label>Link to original recipe<input name="link" type="url" inputmode="url" placeholder="https://…"></label>
       <label>Photo<input name="photo" type="file" accept="image/*"></label>
       <img id="photo-preview" class="photo-preview hidden" alt="">
-      <label id="pass-label" class="${store.get("mealplan.passcode", "") ? "hidden" : ""}">Passcode <small>(asked once on this device)</small><input name="passcode" type="password" autocomplete="current-password"></label>
+      <label id="pass-label" class="${store.get("mealplan.passcode", "") ? "hidden" : ""}">Passcode <small>(the one you set in the sheet's script; asked once per device)</small><input name="passcode" type="password" autocomplete="current-password"></label>
       <p class="error hidden" id="add-error"></p>
       <button class="save" type="submit" id="save-btn">Save recipe</button>
     </form>`;
@@ -381,9 +381,11 @@ async function saveRecipe(form) {
       if (data.error === "wrong-passcode") {
         store.del("mealplan.passcode");
         document.getElementById("pass-label").classList.remove("hidden");
-        throw new Error("Wrong passcode.");
+        throw new Error("That passcode doesn't match the PASSCODE in your sheet's script settings.");
       }
-      throw new Error(data.error === "no-passcode-set" ? "The sheet script has no passcode set yet." : "Couldn't save: " + data.error);
+      throw new Error(data.error === "no-passcode-set"
+        ? "Your Google sheet's script has no PASSCODE yet, so nothing can be saved. Add it in Apps Script → Project Settings (gear) → Script properties, then try again here."
+        : "Couldn't save: " + data.error);
     }
     store.set("mealplan.passcode", passcode);
     const saved = { ...recipe, photo: data.photo || "" };
